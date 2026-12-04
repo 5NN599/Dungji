@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="340 420 1250 1100" role="img" aria-label="둥지 로고">
+  <style>
+    .k { fill: #000; }
+    @media (prefers-color-scheme: dark) { .k { fill: #F3E9DD; } }
+  </style>
+  <path d="M365 767H1120A377.5 363 0 0 1 365 767Z" fill="#FDA420"/>
+  <circle cx="1183" cy="583" r="150" fill="#FDA420"/>
+  <circle cx="1222" cy="583" r="40" fill="#000"/>
+  <path class="k" d="M1362 584L1565 638L1362 692Z"/>
+  <rect class="k" x="743" y="1128" width="10" height="284"/>
+  <path d="M748 1411L828 1497H668Z" fill="#FBBA59"/>
+</svg>
