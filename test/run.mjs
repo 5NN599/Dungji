@@ -567,6 +567,55 @@ check('RSS 형식', (r.headers.get('Content-Type') || '').includes('rss+xml'));
   check('인기 글에는 반응이 있는 글만', res.json.popular.every((p) => p.like_count + p.comment_count > 0));
 }
 
+
+// =====================================================================
+// 13c. 회원 탈퇴
+// =====================================================================
+{
+  const gone = new Client(env, '10.8.8.1');
+  const other = new Client(env, '10.8.8.2');
+  await gone.signup('leaver', '떠날이', 'password1');
+  await other.signup('stayer', '남을이', 'password1');
+  const mp = (await other.post('/api/posts', { title: '남은 글', content: 'x', tags: '남김', publish: true })).json.id;
+  const gp = (await gone.post('/api/posts', { title: '떠나는 글', content: 'y', tags: '떠남태그', publish: true })).json.id;
+  await gone.post('/api/posts', { title: '초안', content: 'z', publish: false });
+  await gone.post(`/api/posts/${mp}/comments`, { content: '내 댓글' });
+  await gone.post(`/api/posts/${mp}/like`);
+  await other.post(`/api/posts/${gp}/comments`, { content: '남이 단 댓글' });
+
+  let res = await new Client(env, '10.8.8.3').del('/api/me');
+  check('비로그인 탈퇴는 401', res.status === 401);
+  res = await gone.call('DELETE', '/api/me', { password: 'wrong-password' });
+  check('비밀번호 틀리면 탈퇴 안 됨', res.status === 400 && (await gone.get('/api/me')).status === 200, String(res.status));
+  res = await gone.call('DELETE', '/api/me', {});
+  check('비밀번호 없이는 탈퇴 안 됨', res.status === 400);
+  res = await gone.call('DELETE', '/api/me', { password: 'password1' });
+  check('탈퇴 성공', res.status === 200 && res.json.ok === true, JSON.stringify(res.json));
+  check('탈퇴 후 로그인 정보 무효(401)', (await gone.get('/api/me')).status === 401);
+  res = await new Client(env, '10.8.8.4').login('leaver', 'password1');
+  check('탈퇴한 아이디로 로그인 불가', res.status === 400 || res.status === 401, String(res.status));
+  check('내 글이 사라짐', (await guest.get(`/api/posts/${gp}`)).status === 404);
+  const left = await guest.get(`/api/posts/${mp}`);
+  check('남의 글은 그대로, 내 댓글·좋아요만 사라짐', left.status === 200 && left.json.comments.length === 0 && left.json.post.like_count === 0);
+  const tg = (await guest.get('/api/tags')).json.tags.map((x) => x.name);
+  check('내 글에만 쓰던 태그는 정리됨', !tg.includes('떠남태그') && tg.includes('남김'));
+  const users = await db.prepare("SELECT COUNT(*) AS n FROM users WHERE username = 'leaver'").first();
+  check('DB 에서 계정이 지워짐', users.n === 0);
+  const orphan = await db.prepare('SELECT (SELECT COUNT(*) FROM posts p WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = p.author_id)) + (SELECT COUNT(*) FROM comments c WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = c.author_id)) + (SELECT COUNT(*) FROM likes l WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id)) AS n').first();
+  check('주인 없는 글/댓글/좋아요가 남지 않음', orphan.n === 0, String(orphan.n));
+  // 마지막 운영자 보호
+  const lastAdmin = new Client(env, '10.8.8.5');
+  await lastAdmin.signup('lastadmin', '마지막', 'password1');
+  const admins = (await db.prepare("SELECT id FROM users WHERE role = 'admin'").all()).results.map((r) => r.id);
+  await db.prepare("UPDATE users SET role = 'member' WHERE role = 'admin'").run();
+  await db.prepare("UPDATE users SET role = 'admin' WHERE username = 'lastadmin'").run();
+  res = await lastAdmin.call('DELETE', '/api/me', { password: 'password1' });
+  check('마지막 운영자는 탈퇴 불가(409)', res.status === 409, String(res.status));
+  for (const id of admins) await db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(id).run();
+  res = await lastAdmin.call('DELETE', '/api/me', { password: 'password1' });
+  check('다른 운영자가 있으면 운영자도 탈퇴 가능', res.status === 200, String(res.status));
+}
+
 // =====================================================================
 // 14. 정적 사이트(GitHub Pages) 규칙
 // =====================================================================

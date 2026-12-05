@@ -789,3 +789,14 @@ textarea:focus {
 .gif-panel .btn { margin-top: 0.5rem; }
 .gif-panel input[type=search] { padding: 0.5rem 0.75rem; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
 .gif-panel .row { display: flex; }
+
+/* ---------- 내 계정 / 탈퇴 ---------- */
+.account { display: grid; grid-template-columns: 6rem 1fr; gap: 0.4rem 1rem; margin: 0 0 1rem; }
+.account dt { color: var(--muted); }
+.account dd { margin: 0; }
+.danger-zone { margin-top: 2.5rem; padding: 1.25rem; border: 1px solid var(--danger); border-radius: 10px; background: var(--danger-bg); }
+.danger-zone h2 { margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--danger); }
+.danger-zone .check { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 400; }
+.btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn-danger:disabled { opacity: 0.6; }
+@media (prefers-color-scheme: dark) { .btn-danger { color: #3d1f1c; } }

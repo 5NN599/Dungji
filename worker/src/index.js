@@ -227,6 +227,32 @@ const me = (ctx) => {
   return u ? reply(ctx, { user: { id: u.id, username: u.username, nickname: u.nickname, role: u.role } }) : unauthorized(ctx);
 };
 
+// 회원 탈퇴: 비밀번호를 다시 확인하고, 내 글·댓글·좋아요·로그인 정보를 모두 지워요(되돌릴 수 없어요).
+async function accountDelete(ctx) {
+  const { db, user, request, env, body } = ctx;
+  if (!user) return unauthorized(ctx);
+  if (!(await allow(db, 'login', clientIp(request), RATE.login))) return tooMany(ctx);
+  const row = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first();
+  const ok = await verifyPassword(str(body.password).slice(0, LIMITS.passwordMax), row ? row.password_hash : await dummyHash(iterationsFrom(env)));
+  if (!row || !ok) return fail(ctx, '비밀번호가 맞지 않아요.');
+  if (user.role === 'admin') {
+    const other = await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND id <> ?").bind(user.id).first();
+    if (!other.n) return fail(ctx, '마지막 운영자는 탈퇴할 수 없어요. 다른 운영자를 먼저 지정해 주세요.', 409);
+  }
+  await db.batch([
+    db.prepare('DELETE FROM likes WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)').bind(user.id),
+    db.prepare('DELETE FROM likes WHERE user_id = ?').bind(user.id),
+    db.prepare('DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)').bind(user.id),
+    db.prepare('DELETE FROM comments WHERE author_id = ?').bind(user.id),
+    db.prepare('DELETE FROM post_tags WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)').bind(user.id),
+    db.prepare('DELETE FROM posts WHERE author_id = ?').bind(user.id),
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
+    db.prepare('DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM post_tags)'),
+  ]);
+  return reply(ctx, { ok: true });
+}
+
 async function userInfo(ctx) {
   const id = parseId(ctx.params[0]);
   const owner = id && (await ctx.db.prepare('SELECT id, nickname, role FROM users WHERE id = ?').bind(id).first());
@@ -572,6 +598,7 @@ const routes = [
   ['POST', /^\/api\/login$/, login],
   ['POST', /^\/api\/logout$/, logout],
   ['GET', /^\/api\/me$/, me],
+  ['DELETE', /^\/api\/me$/, accountDelete],
   ['GET', /^\/api\/users\/(\d+)$/, userInfo],
   ['GET', /^\/api\/posts$/, postsList],
   ['POST', /^\/api\/posts$/, postSave],

@@ -1,6 +1,6 @@
 // 배포할 때 이 파일의 API_BASE 만 내 Worker 주소로 바꿔 주세요.
 // 예: 'https://dungji-api.내계정.workers.dev'  (끝에 / 없이)
-export const API_BASE = 'https://dungji-api.kimjun23689.workers.dev';
+export const API_BASE = 'https://dungji-api.example.workers.dev';
 
 export const SITE_NAME = '둥지';
 export const SITE_TAGLINE = '글을 읽고 쓰는 곳';

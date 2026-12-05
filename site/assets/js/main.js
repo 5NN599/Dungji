@@ -37,6 +37,7 @@ function renderNav() {
       h('a', { class: 'btn btn-primary btn-sm', href: '/write' }, '글쓰기'),
       h('a', { class: 'nav-link', href: `/u/${user.id}` }, user.nickname),
       user.role === 'admin' ? h('a', { class: 'nav-link', href: '/admin' }, '관리') : null,
+      h('a', { class: 'nav-link', href: '/settings' }, '설정'),
       h('button', { class: 'nav-link linkish', type: 'button', onclick: logout }, '로그아웃'),
     ]);
   } else {
@@ -70,6 +71,7 @@ const routes = [
   [/^\/login$/, (c) => pages.authPage(c, 'login')],
   [/^\/signup$/, (c) => pages.authPage(c, 'signup')],
   [/^\/admin$/, (c) => pages.adminPage(c)],
+  [/^\/settings$/, (c) => pages.settingsPage(c)],
 ];
 
 function setHead(title, noindex) {

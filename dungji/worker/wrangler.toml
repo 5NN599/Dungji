@@ -1,0 +1,23 @@
+name = "dungji-api"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dungji-db"
+# `npx wrangler d1 create dungji-db` 실행 후 출력되는 database_id 를 아래에 붙여넣으세요.
+# (내 컴퓨터에서 시험만 할 때는 그대로 둬도 됩니다.)
+database_id = "a2bea341-d9fd-4d8a-982c-1a11cbf988c0"
+
+[vars]
+# 이 API 를 불러도 되는 사이트 주소들 (쉼표로 구분). 여기 없는 사이트에서는 브라우저가 막아요.
+ALLOWED_ORIGINS = "https://dungji.kro.kr"
+# RSS 안의 글 링크에 쓰는 사이트 주소
+SITE_URL = "https://dungji.kro.kr"
+# 비밀번호 해시 반복 횟수 (최대 100000). Cloudflare 무료 요금제에서 로그인이
+# "Worker exceeded CPU time limit"(오류 1102)로 실패하면 50000 정도로 낮춰 보세요.
+PBKDF2_ITERATIONS = "100000"
+
+# GIF 검색용 Klipy API 키는 여기에 적지 말고 비밀값으로 넣어 주세요:
+#   npx wrangler secret put KLIPY_API_KEY
+# (내 컴퓨터에서 시험할 땐 worker/.dev.vars 에 KLIPY_API_KEY=... 한 줄)

@@ -362,3 +362,41 @@ export function errorView(title, message, withLogin) {
 export function notFoundPage() {
   return { title: '찾을 수 없어요', view: errorView('찾을 수 없어요', '주소가 잘못되었거나 지워진 글이에요.'), noindex: true };
 }
+
+export async function settingsPage(ctx) {
+  if (!ctx.user) return ctx.needLogin();
+  const u = ctx.user;
+  const errBox = h('div', {});
+  const pw = h('input', { id: 'del-password', type: 'password', autocomplete: 'current-password', maxlength: LIMITS.passwordMax, required: true });
+  const sure = h('input', { id: 'del-sure', type: 'checkbox', required: true });
+  const btn = h('button', { class: 'btn btn-danger', type: 'submit' }, '회원 탈퇴');
+  const form = h('form', { class: 'form', onsubmit: async (e) => {
+    e.preventDefault();
+    errBox.replaceChildren();
+    if (!window.confirm('정말 탈퇴할까요? 쓴 글과 댓글이 모두 지워지고 되돌릴 수 없어요.')) return;
+    btn.disabled = true;
+    try {
+      await api.del_('/api/me', { password: pw.value });
+      token.set(null);
+      await ctx.refreshUser();
+      ctx.navigate('/');
+    } catch (err) {
+      errBox.replaceChildren(flash(err.message));
+      btn.disabled = false;
+    }
+  } },
+  h('label', { for: 'del-password' }, '비밀번호 확인'), pw,
+  h('label', { class: 'check', for: 'del-sure' }, sure, ' 내가 쓴 글, 댓글, 좋아요가 모두 지워지고 되돌릴 수 없다는 것을 알아요.'),
+  btn);
+  const view = h('div', {},
+    h('h1', { class: 'page-title' }, '내 계정'),
+    h('dl', { class: 'account' },
+      h('dt', {}, '아이디'), h('dd', {}, u.username),
+      h('dt', {}, '닉네임'), h('dd', {}, u.nickname, u.role === 'admin' ? h('span', { class: 'badge' }, '운영자') : null)),
+    h('p', {}, h('a', { href: `/u/${u.id}` }, '내가 쓴 글 보기'), ' · ', h('a', { href: '/drafts' }, '내 초안')),
+    h('section', { class: 'danger-zone' },
+      h('h2', {}, '회원 탈퇴'),
+      h('p', { class: 'muted' }, '탈퇴하면 내 글, 댓글, 좋아요가 모두 삭제돼요. 같은 아이디로 다시 가입할 수는 있지만 지워진 글은 되돌릴 수 없어요.'),
+      errBox, form));
+  return { title: '내 계정', view, noindex: true };
+}

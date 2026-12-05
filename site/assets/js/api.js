@@ -52,5 +52,6 @@ export const api = {
   get: (p) => request('GET', p),
   post: (p, b = {}) => request('POST', p, b),
   del: (p) => request('DELETE', p),
+  del_: (p, b) => request('DELETE', p, b),
   rssUrl: () => API_BASE + '/rss.xml',
 };
