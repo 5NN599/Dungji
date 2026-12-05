@@ -69,3 +69,16 @@ export async function searchGifs(env, { q, page, userId }) {
     page,
   };
 }
+
+// 댓글용: 본문에서 !gif(주소) 줄을 떼어내요. 허용된 주소만 GIF 로 인정하고, 나머지는 글자로 남겨요.
+const GIF_LINE = /^!gif\((\S+)\)\s*$/;
+export function splitGif(content) {
+  const keep = [];
+  const gifs = [];
+  for (const line of String(content).split('\n')) {
+    const m = line.match(GIF_LINE);
+    if (m && isGifUrl(m[1])) gifs.push(m[1]);
+    else keep.push(line);
+  }
+  return { text: keep.join('\n').trim(), gifs };
+}

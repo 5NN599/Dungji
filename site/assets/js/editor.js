@@ -1,6 +1,7 @@
 import { h, rawHtml, clear } from './dom.js';
 import { api, ApiError } from './api.js';
 import { LIMITS } from './config.js';
+import { gifPicker } from './gif-picker.js';
 
 const TOOLS = [
   ['bold', '굵게 (Ctrl+B)', () => h('b', {}, 'B')],
@@ -79,20 +80,7 @@ export function editorView({ initial, navigate }) {
     gif: () => toggleGifPanel(),
   };
 
-  // ---------- GIF 고르기 (Klipy, 검색은 Worker 가 대신 해요) ----------
-  const gifInput = h('input', { type: 'search', placeholder: 'GIF 검색 (비워 두면 인기 GIF)', 'aria-label': 'GIF 검색', maxlength: 50 });
-  const gifGrid = h('div', { class: 'gif-grid' });
-  const gifNote = h('p', { class: 'muted small', role: 'status' });
-  const gifMore = h('button', { type: 'button', class: 'btn btn-sm', hidden: true }, '더 보기');
-  const gifPanel = h('div', { class: 'gif-panel', hidden: true },
-    h('div', { class: 'row' }, gifInput, h('button', { type: 'button', class: 'linkish small', onclick: () => toggleGifPanel(false) }, '닫기')),
-    gifNote, gifGrid, gifMore,
-    h('p', { class: 'hint' }, 'Powered by KLIPY'));
-  let gifQuery = null;
-  let gifPage = 1;
-  let gifTimer = null;
-  let gifSeq = 0;
-
+  // ---------- GIF 고르기 ----------
   function insertGif(url) {
     const s = content.selectionStart;
     const e = content.selectionEnd;
@@ -101,42 +89,10 @@ export function editorView({ initial, navigate }) {
     content.setRangeText(`${lead}!gif(${url})\n`, s, e, 'end');
     content.focus();
     fire();
-    toggleGifPanel(false);
   }
-
-  async function loadGifs(q, page) {
-    const my = ++gifSeq;
-    gifNote.textContent = '불러오는 중…';
-    gifMore.hidden = true;
-    try {
-      const r = await api.get(`/api/gifs?page=${page}&q=${encodeURIComponent(q)}`);
-      if (my !== gifSeq) return;
-      if (page === 1) clear(gifGrid);
-      for (const g of r.gifs) {
-        gifGrid.append(h('button', { type: 'button', class: 'gif-item', title: g.title || 'GIF', onclick: () => insertGif(g.url) },
-          h('img', { src: g.preview, alt: g.title || 'GIF', loading: 'lazy', referrerpolicy: 'no-referrer' })));
-      }
-      gifNote.textContent = gifGrid.children.length ? '' : '검색 결과가 없어요.';
-      gifMore.hidden = !r.hasNext;
-      gifQuery = q;
-      gifPage = page;
-    } catch (err) {
-      if (my === gifSeq) gifNote.textContent = err.message;
-    }
-  }
-  gifInput.addEventListener('input', () => {
-    clearTimeout(gifTimer);
-    gifTimer = setTimeout(() => loadGifs(gifInput.value.trim(), 1), 450);
-  });
-  gifMore.addEventListener('click', () => loadGifs(gifQuery, gifPage + 1));
-  function toggleGifPanel(force) {
-    const open = force === undefined ? gifPanel.hidden : force;
-    gifPanel.hidden = !open;
-    if (open) {
-      gifInput.focus();
-      if (gifQuery === null) loadGifs('', 1);
-    }
-  }
+  const picker = gifPicker(insertGif);
+  const gifPanel = picker.panel;
+  const toggleGifPanel = picker.toggle;
 
   const toolbar = h(
     'div',

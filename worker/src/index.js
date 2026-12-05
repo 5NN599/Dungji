@@ -17,7 +17,7 @@ import {
 } from './security.js';
 import { SITE_NAME, SITE_TAGLINE, PAGE_SIZE, LIMITS, RATE } from './config.js';
 import { parseTags, isValidTag } from './tags.js';
-import { searchGifs } from './gifs.js';
+import { searchGifs, splitGif } from './gifs.js';
 
 // ---------- 응답 도우미 ----------
 
@@ -344,7 +344,7 @@ async function postGet(ctx) {
     },
     comments: comments.map((c) => ({
       id: c.id,
-      content: c.content,
+      ...commentBody(c.content),
       created_at: c.created_at,
       author: publicUser(c.author_id, c.nickname, c.author_role),
       can_delete: Boolean(user && (user.id === c.author_id || user.role === 'admin')),
@@ -495,6 +495,12 @@ async function likeToggle(ctx) {
   return reply(ctx, { liked, like_count: n.c });
 }
 
+// 저장된 댓글을 {content(글자), gif(주소 또는 null)} 로 나눠서 돌려줘요
+function commentBody(raw) {
+  const { text, gifs } = splitGif(raw);
+  return { content: text, gif: gifs[0] || null };
+}
+
 async function commentCreate(ctx) {
   const { db, user, body } = ctx;
   if (!user) return unauthorized(ctx);
@@ -505,6 +511,7 @@ async function commentCreate(ctx) {
   const content = str(body.content).replace(/\r\n?/g, '\n').trim();
   if (!content) return fail(ctx, '댓글 내용을 입력해 주세요.');
   if (charLen(content) > LIMITS.commentMax) return fail(ctx, `댓글은 ${LIMITS.commentMax}자까지 쓸 수 있어요.`);
+  if (splitGif(content).gifs.length > 1) return fail(ctx, 'GIF는 댓글 하나에 한 개만 넣을 수 있어요.');
   if (!(await allow(db, 'comment', user.id, RATE.comment))) return tooMany(ctx);
 
   const t = now();
@@ -515,7 +522,7 @@ async function commentCreate(ctx) {
   return reply(ctx, {
     comment: {
       id: row.id,
-      content,
+      ...commentBody(content),
       created_at: t,
       author: publicUser(user.id, user.nickname, user.role),
       can_delete: true,

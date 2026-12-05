@@ -36,8 +36,8 @@ Worker 주소를 workers.dev 가 아닌 다른 도메인으로 쓴다면 `site/i
 4. kro.kr 관리 페이지에서 `dungji.kro.kr` 의 **CNAME 을 `<깃허브아이디>.github.io`** 로 지정.
 5. `Worker` 의 `ALLOWED_ORIGINS`(wrangler.toml) 가 `https://dungji.kro.kr` 인지 확인.
 
-### 4. 자동 배포(선택)
-저장소 Secrets 에 `CLOUDFLARE_API_TOKEN`(권한: Workers 편집 + D1 편집), `CLOUDFLARE_ACCOUNT_ID` 를 넣으면 `worker/` 를 고쳐 push 할 때마다 API 가 자동 배포돼요.
+### 4. 자동 배포
+Cloudflare 대시보드에서 이 GitHub 저장소를 연결해 두면(Workers & Pages → Create → From Git repository, Root directory `worker`, Deploy command `npx wrangler d1 migrations apply dungji-db --remote && npx wrangler deploy`) `worker/` 를 고쳐 push 할 때마다 API 가 자동 배포돼요. 사이트(`site/`)는 `.github/workflows/pages.yml` 이 배포해요.
 
 ### 5. GIF 검색 (Klipy)
 Tenor API 는 2026-06-30 에 종료돼서 새 키를 받을 수 없어요. 대신 [Klipy](https://partner.klipy.com) 를 써요.

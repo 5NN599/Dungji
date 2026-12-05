@@ -2,6 +2,7 @@ import { h, rawHtml } from './dom.js';
 import { api, token } from './api.js';
 import { LIMITS } from './config.js';
 import { editorView } from './editor.js';
+import { gifPicker } from './gif-picker.js';
 
 // ---------- 작은 조각들 ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -184,7 +185,8 @@ export async function postPage(ctx, id) {
             ctx.toast(err.message);
           }
         } }, '삭제') : null),
-      h('p', { class: 'comment-body' }, c.content));
+      c.content ? h('p', { class: 'comment-body' }, c.content) : null,
+      c.gif ? h('img', { class: 'comment-gif', src: c.gif, alt: 'GIF', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null);
     return li;
   };
   comments.forEach((c) => list.append(commentItem(c)));
@@ -194,22 +196,38 @@ export async function postPage(ctx, id) {
   if (user) {
     const ta = h('textarea', { id: 'comment', rows: 3, maxlength: LIMITS.commentMax, placeholder: '댓글을 입력하세요' });
     const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, '댓글 남기기');
+    let pickedGif = null;
+    const chosen = h('div', { class: 'gif-chosen', hidden: true });
+    const showChosen = () => {
+      chosen.replaceChildren();
+      chosen.hidden = !pickedGif;
+      if (pickedGif) {
+        chosen.append(h('img', { src: pickedGif.preview, alt: '선택한 GIF', referrerpolicy: 'no-referrer' }),
+          h('button', { type: 'button', class: 'linkish small', onclick: () => { pickedGif = null; showChosen(); } }, 'GIF 빼기'));
+      }
+    };
+    const picker = gifPicker((url, preview) => { pickedGif = { url, preview }; showChosen(); });
     form = h('form', { class: 'comment-form', onsubmit: async (e) => {
       e.preventDefault();
       errBox.replaceChildren();
       btn.disabled = true;
       try {
-        const r = await api.post(`/api/posts/${post.id}/comments`, { content: ta.value });
+        const text = ta.value.trim();
+        const body = pickedGif ? (text ? text + '\n' : '') + `!gif(${pickedGif.url})` : ta.value;
+        const r = await api.post(`/api/posts/${post.id}/comments`, { content: body });
         list.append(commentItem(r.comment));
         n += 1;
         sync();
         ta.value = '';
+        pickedGif = null;
+        showChosen();
       } catch (err) {
         errBox.replaceChildren(flash(err.message));
       } finally {
         btn.disabled = false;
       }
-    } }, h('label', { class: 'sr-only', for: 'comment' }, '댓글'), ta, h('div', { class: 'row end' }, btn));
+    } }, h('label', { class: 'sr-only', for: 'comment' }, '댓글'), ta, chosen, picker.panel,
+      h('div', { class: 'row between' }, h('button', { type: 'button', class: 'btn btn-sm', onclick: () => picker.toggle() }, 'GIF'), btn));
   } else {
     form = h('p', { class: 'login-hint' }, h('a', { href: loginHref }, '로그인'), '하면 댓글을 남길 수 있어요.');
   }

@@ -616,6 +616,25 @@ check('RSS 형식', (r.headers.get('Content-Type') || '').includes('rss+xml'));
   check('다른 운영자가 있으면 운영자도 탈퇴 가능', res.status === 200, String(res.status));
 }
 
+
+// =====================================================================
+// 13d. 댓글 속 GIF
+// =====================================================================
+{
+  const pid = (await alice.post('/api/posts', { title: '댓글 gif 시험', content: 'x', publish: true })).json.id;
+  const G = 'https://static.klipy.com/a/md.gif';
+  let res = await alice.post(`/api/posts/${pid}/comments`, { content: `좋아요!\n!gif(${G})` });
+  check('GIF 댓글 작성', res.status === 200 && res.json.comment.gif === G && res.json.comment.content === '좋아요!', JSON.stringify(res.json));
+  res = await alice.post(`/api/posts/${pid}/comments`, { content: `!gif(${G})` });
+  check('GIF 만 있는 댓글도 가능', res.status === 200 && res.json.comment.gif === G && res.json.comment.content === '');
+  res = await alice.post(`/api/posts/${pid}/comments`, { content: `!gif(${G})\n!gif(${G})` });
+  check('GIF 두 개는 거절', res.status === 400);
+  res = await alice.post(`/api/posts/${pid}/comments`, { content: '!gif(https://evil.example.com/x.gif)' });
+  check('허용되지 않은 주소는 GIF 가 아니라 글자로', res.status === 200 && res.json.comment.gif === null && res.json.comment.content.includes('evil.example.com'));
+  res = await guest.get(`/api/posts/${pid}`);
+  check('읽을 때도 content/gif 로 나뉘어 내려옴', res.json.comments[0].gif === G && res.json.comments[0].content === '좋아요!' && res.json.comments[2].gif === null);
+}
+
 // =====================================================================
 // 14. 정적 사이트(GitHub Pages) 규칙
 // =====================================================================
